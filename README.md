@@ -31,7 +31,7 @@ A simple PHP & MySQL-based web application to manage medicine intake routines, t
 - **Database**: `medicine_db`
 - **Tables**:
   - `users` (`id`, `username`, `email`, `age`, `password`)
-  - `medicine_routines` (`id`, `user_id`, `medicine_name`, `dose`, `time_to_take`, `taken`)
+  - `medicine_routines` (`id`, `user_id`, `medicine_name`, `dosage`, `time_of_day`, `notes`, `scheduled_at`, `is_taken`, `taken_at`, `status`, `notified`)
   - `activity_log` (`id`, `user_id`, `action`, `timestamp`)
 
 ## Setup Instructions
@@ -46,36 +46,49 @@ A simple PHP & MySQL-based web application to manage medicine intake routines, t
    - Create a new database `medicine_db`.
    - Import `DB.sql` to create the necessary tables.
 
-3. **Configure Database Connection**  
-   - Edit `db.php` to match your MySQL server credentials:
+3. **Install PHPMailer**  
+   ```bash
+   cd phpmailer && composer install
+   ```
+
+4. **Configure Database and Email**  
+   - Create `config.local.php` next to `db.php` (git ignores it, so passwords stay private):
      ```php
-     $conn = new mysqli('localhost', 'your_username', 'your_password', 'medicine_db');
+     <?php
+     return [
+         'DB_USER' => 'your_username',
+         'DB_PASS' => 'your_password',
+         'SMTP_USER' => 'you@gmail.com',
+         'SMTP_PASS' => 'your Gmail app password',
+     ];
      ```
+   - The same names also work as environment variables.
 
-4. **Set Up Cron Job for Notifications**  
+5. **Set Up Cron Job for Notifications**  
    - Schedule `cron_notify.php` to run periodically using your hosting's cron job manager.
-   - Example crontab entry (every hour):
+   - Example crontab entry (every 5 minutes, the reminder window):
      ```bash
-     0 * * * * /usr/bin/php /path/to/cron_notify.php
+     */5 * * * * /usr/bin/php /path/to/cron_notify.php
      ```
 
-5. **Run Locally**
+6. **Run Locally**
    - Start a local server (XAMPP, MAMP, WAMP, etc.)
    - Place the project inside `htdocs` (or the relevant directory).
    - Visit `http://localhost/your_project_folder/` in your browser.
 
 ## Requirements
 
-- PHP 7.4 or higher
+- PHP 8.2 or higher
+- Composer
 - MySQL 5.7 or higher
 - Cron access (for email reminders)
-- Mail server configured (for sending emails)
+- An SMTP account (for sending emails)
 
 ## Security Notes
 
 - Passwords are securely hashed using PHP's `password_hash()`.
 - Sessions are properly managed and destroyed on logout.
-- Basic SQL injection protection via prepared statements is recommended (may need further hardening).
+- Queries use prepared statements and forms carry CSRF tokens.
 - Consider enabling HTTPS in production.
 
 ## Future Improvements

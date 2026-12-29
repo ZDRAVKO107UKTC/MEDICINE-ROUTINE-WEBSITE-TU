@@ -1,14 +1,9 @@
 <?php
 session_start();
 require_once 'db.php';
-require 'phpmailer/vendor/autoload.php'; // PHPMailer autoload
+require_once 'functions.php';
 
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
-
-function generateRandomPassword($length = 10) {
-    return substr(str_shuffle('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()'), 0, $length);
-}
+verify_csrf();
 
 $error = '';
 $success = '';
@@ -25,39 +20,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $stmt->store_result();
 
         if ($stmt->num_rows === 0) {
-            $generatedPassword = generateRandomPassword();
-            $hashedPassword = password_hash($generatedPassword, PASSWORD_DEFAULT);
+            $generatedPassword = generate_password();
 
-            $insert_stmt = $conn->prepare("INSERT INTO users (username, email, age, password) VALUES (?, ?, ?, ?)");
-            $insert_stmt->bind_param("ssis", $username, $email, $age, $hashedPassword);
-
-            if ($insert_stmt->execute()) {
-                // Изпращане на имейл
-                $mail = new PHPMailer(true);
-                try {
-                    // SMTP настройки
-                    $mail->isSMTP();
-                    $mail->Host = 'smtp.gmail.com';
-                    $mail->SMTPAuth = true;
-                    $mail->Username = 'kralia1231@gmail.com'; // <--- смени с твоя Gmail
-                    $mail->Password = 'obpk grzn hriv lzja '; // <--- App Password, не обикновена парола!
-                    $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-                    $mail->Port = 587;
-
-                    $mail->setFrom('kralia1231@gmail.com', 'Medicine System');
-                    $mail->addAddress($email, $username);
-                    $mail->isHTML(true);
-                    $mail->Subject = 'Password for Medicine System';
-                    $mail->CharSet = 'UTF-8'; // Задаване на UTF-8 кодировка
-                    $mail->Body = "Здравей, $username!<br>Вашата автоматично генерирана парола е: <strong>$generatedPassword</strong><br><a href='login.php'>Влезте тук</a>";
-
-                    $mail->send();
-                    $success = "Регистрацията е успешна! Паролата е изпратена на вашия имейл.";
-                } catch (Exception $e) {
-                    $error = "Имейл не можа да бъде изпратен. Грешка: {$mail->ErrorInfo}";
-                }
+            // The password exists only in the email, so keep the account only if that was sent.
+            $conn->begin_transaction();
+            $conn->execute_query(
+                "INSERT INTO users (username, email, age, password) VALUES (?, ?, ?, ?)",
+                [$username, $email, (int)$age, password_hash($generatedPassword, PASSWORD_DEFAULT)]
+            );
+            $body = "Здравей, " . htmlspecialchars($username) . "!<br>Вашата автоматично генерирана парола е: <strong>"
+                . htmlspecialchars($generatedPassword) . "</strong>";
+            if (send_mail($email, 'Password for Medicine System', $body)) {
+                $conn->commit();
+                $success = "Регистрацията е успешна! Паролата е изпратена на вашия имейл.";
             } else {
-                $error = "Грешка при регистрацията.";
+                $conn->rollback();
+                $error = "Имейлът не можа да бъде изпратен и регистрацията не е записана. Опитайте по-късно.";
             }
         } else {
             $error = "Потребителското име е вече заето.";
@@ -88,6 +66,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <?php endif; ?>
 
         <form method="post" class="space-y-4">
+            <?= csrf_field() ?>
             <div>
                 <label class="block text-sm font-medium mb-1">Потребителско име:</label>
                 <input type="text" name="username" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-400">

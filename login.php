@@ -1,6 +1,9 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'functions.php';
+
+verify_csrf();
 
 // Пренасочване, ако потребителят вече е логнат
 if (isset($_SESSION['user_id'])) {
@@ -57,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="post" action="" class="space-y-4">
+            <?= csrf_field() ?>
             <div>
                 <label class="block text-sm font-medium mb-1">Потребителско име:</label>
                 <input type="text" name="username" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring focus:border-blue-400">

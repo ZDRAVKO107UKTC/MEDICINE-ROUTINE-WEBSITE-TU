@@ -1,55 +1,25 @@
 <?php
 session_start();
-require 'db.php';
-require 'phpmailer/vendor/autoload.php';
+require_once 'db.php';
+require_once 'functions.php';
 
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
-
-$response = '';
+verify_csrf();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = mysqli_real_escape_string($conn, $_POST['email']);
+    $email = trim($_POST['email'] ?? '');
+    $users = $conn->execute_query("SELECT id FROM users WHERE email = ?", [$email])->fetch_all(MYSQLI_ASSOC);
 
-    $query = "SELECT * FROM users WHERE email='$email'";
-    $result = mysqli_query($conn, $query);
-
-    if (mysqli_num_rows($result) == 1) {
-        $new_password_plain = substr(str_shuffle("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), 0, 10);
-        $new_password_hashed = password_hash($new_password_plain, PASSWORD_DEFAULT);
-
-        $update_query = "UPDATE users SET password='$new_password_hashed' WHERE email='$email'";
-        if (mysqli_query($conn, $update_query)) {
-            $mail = new PHPMailer(true);
-            try {
-                $mail->isSMTP();
-                $mail->Host = 'smtp.gmail.com';
-                $mail->SMTPAuth = true;
-                $mail->Username = 'kralia1231@gmail.com';
-                $mail->Password = 'obpk grzn hriv lzja ';
-                $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-                $mail->Port = 587;
-
-                $mail->setFrom('kralia1231@gmail.com', 'Medicine App');
-                $mail->addAddress($email);
-                $mail->isHTML(true);
-                $mail->Subject = 'Възстановяване на парола';
-                $mail->CharSet = 'UTF-8'; // Задаване на UTF-8 кодировка
-                $mail->Body = 'Вашата нова парола е: <strong>' . $new_password_plain . '</strong>';
-
-                $mail->send();
-                $response = "success|Нова парола беше изпратена на вашия имейл!";
-            } catch (Exception $e) {
-                $response = "error|Имейлът не можа да бъде изпратен. Грешка: {$mail->ErrorInfo}";
-            }
-        } else {
-            $response = "error|Грешка при обновяване на паролата.";
+    if (count($users) === 1) {
+        $newPassword = generate_password();
+        $sent = send_mail($email, 'Възстановяване на парола', 'Вашата нова парола е: <strong>' . htmlspecialchars($newPassword) . '</strong>');
+        // Change the password only once the new one is on its way.
+        if ($sent) {
+            $conn->execute_query("UPDATE users SET password = ? WHERE id = ?", [password_hash($newPassword, PASSWORD_DEFAULT), $users[0]['id']]);
         }
-    } else {
-        $response = "error|Няма регистриран потребител с този имейл.";
     }
 
-    echo $response;
+    // The same answer in every case, so the form does not reveal who has an account.
+    echo "success|Ако има акаунт с този имейл, изпратихме нова парола на него.";
     exit();
 }
 ?>
@@ -70,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div id="alert" class="hidden p-4 mb-4 text-sm rounded-lg" role="alert"></div>
 
     <form id="forgotForm" class="space-y-5">
+        <?= csrf_field() ?>
         <div>
             <label for="email" class="block text-sm font-medium text-gray-700">Имейл адрес</label>
             <input type="email" name="email" id="email" required
@@ -87,11 +58,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 document.getElementById('forgotForm').addEventListener('submit', async function (e) {
     e.preventDefault();
 
-    const email = document.getElementById('email').value;
     const alertBox = document.getElementById('alert');
 
-    const formData = new FormData();
-    formData.append('email', email);
+    const formData = new FormData(e.target);
 
     const response = await fetch('forgot_password.php', {
         method: 'POST',

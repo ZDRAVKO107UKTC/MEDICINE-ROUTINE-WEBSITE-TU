@@ -1,6 +1,9 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'functions.php';
+
+verify_csrf();
 
 // Ако не е логнат
 if (!isset($_SESSION['user_id'])) {
@@ -23,7 +26,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $new = trim($_POST["new_password"]);
     $confirm = trim($_POST["confirm_password"]);
 
-    if (!empty($current) && !empty($new) && !empty($confirm)) {
+    if ($error) {
+        // too weak: keep the message set above
+    } elseif (!empty($current) && !empty($new) && !empty($confirm)) {
         if ($new !== $confirm) {
             $error = "Новите пароли не съвпадат.";
         } else {
@@ -72,6 +77,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php endif; ?>
 
         <form method="post" class="space-y-4">
+            <?= csrf_field() ?>
             <div>
                 <label class="block text-sm font-medium mb-1">Текуща парола:</label>
                 <input type="password" name="old_password" required class="w-full border rounded px-3 py-2">
