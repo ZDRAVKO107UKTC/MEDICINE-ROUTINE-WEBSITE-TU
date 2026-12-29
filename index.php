@@ -3,6 +3,8 @@ session_start();
 require_once 'db.php';
 require_once 'functions.php';
 
+verify_csrf();
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
@@ -87,6 +89,7 @@ while ($row = $result->fetch_assoc()) {
 
         <h3 class="text-xl font-semibold mb-2">Add New Medicine</h3>
         <form method="post" class="space-y-4 mb-6">
+            <?= csrf_field() ?>
             <div>
                 <label class="block font-medium">Medicine Name:</label>
                 <input type="text" name="medicine_name" required class="w-full border rounded p-2">
@@ -117,9 +120,10 @@ while ($row = $result->fetch_assoc()) {
         <h3 class="text-xl font-semibold mb-2">Your Routine</h3>
         <ul class="space-y-4">
         <?php foreach ($routines as $routine): ?>
-            <li class="p-4 rounded border <?= $routine['status'] ?> bg-white shadow-sm flex flex-col gap-1">
+            <li class="p-4 rounded border <?= htmlspecialchars($routine['status'] ?? 'border-gray-300') ?> bg-white shadow-sm flex flex-col gap-1">
                 <div class="flex items-center justify-between">
                     <form method="post">
+                        <?= csrf_field() ?>
                     <?php if (!$routine['is_taken']): ?>
                         <input type="hidden" name="mark_taken_id" value="<?= $routine['id'] ?>">
                         <button type="submit" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700">Mark as Taken</button>

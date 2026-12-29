@@ -1,6 +1,9 @@
 <?php
 session_start();
 require_once 'db.php';
+require_once 'functions.php';
+
+verify_csrf();
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -92,6 +95,7 @@ while ($row = $log_result->fetch_assoc()) {
         <?php endif; ?>
 
         <form method="post" class="space-y-4 mb-6">
+            <?= csrf_field() ?>
             <div>
                 <label class="block text-sm font-medium mb-1">Имейл:</label>
                 <input type="email" name="email" value="<?php echo htmlspecialchars($user['email']); ?>" required class="w-full border rounded px-3 py-2">
